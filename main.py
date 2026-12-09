@@ -11,10 +11,7 @@ that gate and byte-verifies the file it wrote before exiting.
 import sys
 from pathlib import Path
 
-LINE = (
-    "You type 'HAHAHA' with a completely straight face. "
-    "I'm six inches away. I can see you."
-)
+LINE = "You read that text eleven times before sending 'sounds good!' I watched a novel become two words."
 
 DEFAULT_OUTPUT = Path("/output/entry.txt")
 
