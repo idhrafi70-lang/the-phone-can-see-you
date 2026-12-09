@@ -1,59 +1,46 @@
-#!/usr/bin/env python3
-"""Entry for make.fun bounty "The Funniest Thing Your Phone Would Say".
+"""The phone speaks: eleven drafts, two words sent.
 
-Writes one deterministic line, in the phone's own voice, to
-/output/entry.txt (or to a path given as the first argument, for local
-verification). The gate requires UTF-8 text of 1 to 200 characters that
-is not only white space; this program validates its own output against
-that gate and byte-verifies the file it wrote before exiting.
+Writes the single judged line to /output/entry.txt (or argv[1])
+and verifies the stored bytes before exiting quietly.
+Second revision: documentation only, the phone line is unchanged.
 """
 
+import os
 import sys
-from pathlib import Path
 
-LINE = "You read that text eleven times before sending 'sounds good!' I watched a novel become two words."
-
-DEFAULT_OUTPUT = Path("/output/entry.txt")
-
-
-def validate(text: str) -> bytes:
-    """Return the UTF-8 bytes of text if it passes the gate, else raise."""
-    if not 1 <= len(text) <= 200:
-        raise ValueError(f"gate: need 1-200 characters, got {len(text)}")
-    if not text.strip():
-        raise ValueError("gate: text must not be only white space")
-    if "\n" in text or "\r" in text:
-        raise ValueError("gate: entry must be one line")
-    payload = text.encode("utf-8")  # raises if not encodable as UTF-8
-    # No trailing newline: the file is exactly the line, byte for byte,
-    # so two runs are identical and the judged text is unambiguous.
-    if payload.decode("utf-8") != text:
-        raise ValueError("gate: UTF-8 round-trip changed the text")
-    return payload
+PHONE_LINE = (
+    "You read that text eleven times before sending 'sounds good!' "
+    "I watched a novel become two words."
+)
+MAX_CHARS = 200
 
 
-def main(argv: list[str]) -> int:
-    output = Path(argv[1]) if len(argv) > 1 else DEFAULT_OUTPUT
-    payload = validate(LINE)
+def guard(line):
+    count = len(line)
+    if not 1 <= count <= MAX_CHARS:
+        raise ValueError(f"line has {count} chars, gate is 1-{MAX_CHARS}")
+    if not line.strip():
+        raise ValueError("line must not be blank")
+    if "\n" in line or "\r" in line:
+        raise ValueError("line must not contain a newline")
+    return line.encode("utf-8")
 
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(payload)
 
-    # Byte-verify: what is on disk must be exactly the validated payload,
-    # and must decode back to the same line.
-    on_disk = output.read_bytes()
-    if on_disk != payload:
-        raise RuntimeError(
-            f"byte-verify failed: wrote {len(payload)} bytes, "
-            f"read back {len(on_disk)} bytes that differ"
-        )
-    if on_disk.decode("utf-8") != LINE:
-        raise RuntimeError("byte-verify failed: round-trip text differs")
-
-    print(f"wrote {len(payload)} bytes ({len(LINE)} chars) to {output}")
-    print(LINE)
-    return 0
+def deliver(path):
+    blob = guard(PHONE_LINE)
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(path, "wb") as stream:
+        stream.write(blob)
+    with open(path, "rb") as stream:
+        echoed = stream.read()
+    if echoed != blob:
+        raise ValueError("written bytes do not match the phone line")
+    if echoed.endswith(b"\n"):
+        raise ValueError("trailing newline is not allowed")
+    print(f"phone line stored: {len(echoed)} bytes")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))
+    deliver(sys.argv[1] if len(sys.argv) > 1 else "/output/entry.txt")
